@@ -103,6 +103,9 @@ public class FragmentFolders extends FragmentBase {
     private ImageButton ibHintSync;
     private RecyclerView rvFolder;
     private ContentLoadingProgressBar pbWait;
+
+    // shiroikuma fork: UI -> Diagnostics, the wait for the first data
+    private SkDiag.Wait skWait;
     private Group grpHintActions;
     private Group grpHintSync;
     private Group grpReady;
@@ -419,6 +422,12 @@ public class FragmentFolders extends FragmentBase {
     }
 
     @Override
+    public void onDestroyView() {
+        SkDiag.abandon(skWait);
+        super.onDestroyView();
+    }
+
+    @Override
     public void onSaveInstanceState(Bundle outState) {
         outState.putString("fair:searching", searching);
         super.onSaveInstanceState(outState);
@@ -478,6 +487,9 @@ public class FragmentFolders extends FragmentBase {
                 }
             });
 
+        final String skKey = account + ":" + primary;
+        skWait = SkDiag.begin("folders " + skKey);
+
         // Observe folders
         db.folder().liveFolders(account < 0 ? null : account, primary).observe(getViewLifecycleOwner(), new Observer<List<TupleFolderEx>>() {
             @Override
@@ -486,6 +498,8 @@ public class FragmentFolders extends FragmentBase {
                     finish();
                     return;
                 }
+
+                SkDiag.end(skWait, folders.size() + " folders");
 
                 adapter.set(folders);
 

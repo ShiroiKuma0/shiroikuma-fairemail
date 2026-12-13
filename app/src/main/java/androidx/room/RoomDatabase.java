@@ -563,6 +563,8 @@ public abstract class RoomDatabase {
 
     private void internalBeginTransaction() {
         assertNotMainThread();
+        // shiroikuma fork: UI -> Diagnostics, how long the write connection is waited for
+        long skBefore = eu.faircode.email.SkDiag.dbBefore();
         SupportSQLiteDatabase database = mOpenHelper.getWritableDatabase();
         mInvalidationTracker.syncTriggers(database);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN
@@ -571,6 +573,7 @@ public abstract class RoomDatabase {
         } else {
             database.beginTransaction();
         }
+        eu.faircode.email.SkDiag.dbBegun(skBefore);
     }
 
     /**
@@ -592,6 +595,8 @@ public abstract class RoomDatabase {
 
     private void internalEndTransaction() {
         mOpenHelper.getWritableDatabase().endTransaction();
+        // shiroikuma fork: UI -> Diagnostics, how long the write connection was held
+        eu.faircode.email.SkDiag.dbEnded();
         if (!inTransaction()) {
             // enqueue refresh only if we are NOT in a transaction. Otherwise, wait for the last
             // endTransaction call to do it.

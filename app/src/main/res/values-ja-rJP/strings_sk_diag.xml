@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- shiroikuma fork: UI page, section Diagnostics -->
+<resources>
+    <string name="sk_diag_section">診断</string>
+    <string name="sk_diag_sub_responsiveness">アプリの応答</string>
+    <string name="sk_diag_sub_data">記録したデータ</string>
+
+    <string name="sk_diag_screen">画面の待ち時間</string>
+    <string name="sk_diag_screen_desc">フォルダー一覧とメッセージ一覧が最初のデータを表示するまでの時間を記録します。1 秒を超えて待った場合は、その時点でアプリが行っている処理と接続中のネットワークも記録します。</string>
+    <string name="sk_diag_db">データベースのトランザクション</string>
+    <string name="sk_diag_db_desc">データベースを長く待った、または長く占有したトランザクションと、その開始元を記録します。</string>
+
+    <string name="sk_diag_stored_counting">集計中…</string>
+    <string name="sk_diag_stored_none">記録はありません。</string>
+    <plurals name="sk_diag_stored">
+        <item quantity="other">保存済み: %1$d 件のファイル、%2$s、%3$s から %4$s まで</item>
+    </plurals>
+
+    <string name="sk_diag_keep_all">すべて保持する</string>
+    <plurals name="sk_diag_keep_days">
+        <item quantity="other">%1$d 日間保持する</item>
+    </plurals>
+    <string name="sk_diag_keep_desc">古い記録は、このページを離れたときとアプリの起動時に削除されます。</string>
+
+    <string name="sk_diag_export">エクスポート</string>
+    <string name="sk_diag_export_desc">選択したディレクトリに日付入りのサブディレクトリを作成し、記録をコピーします。</string>
+    <string name="sk_diag_export_done">「%1$s」にエクスポートしました</string>
+    <string name="sk_diag_export_failed">エクスポートに失敗しました: %1$s</string>
+    <string name="sk_diag_export_not_writable">このディレクトリには書き込めません。</string>
+    <string name="sk_diag_share">共有</string>
+    <string name="sk_diag_share_desc">記録を他のアプリに渡します。</string>
+    <string name="sk_diag_share_subject">白い熊 FairEmail の診断記録</string>
+    <string name="sk_diag_purge">記録を削除</string>
+    <string name="sk_diag_purge_desc">すべての記録を削除します。削除される内容は、先に警告で表示されます。</string>
+    <plurals name="sk_diag_purge_message">
+        <item quantity="other">%1$d 件のファイル（%2$s）を完全に削除します:</item>
+    </plurals>
+    <string name="sk_diag_purge_confirm">完全に削除</string>
+
+    <string name="sk_diag_channel">診断</string>
+    <string name="sk_diag_recording">診断を記録中</string>
+    <string name="sk_diag_mark">目印</string>
+    <string name="sk_diag_all_off">すべてオフにする</string>
+    <string name="sk_diag_marked">目印 #%1$d</string>
+</resources>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- shiroikuma fork: UI page, section Diagnostics -->
+<resources>
+    <string name="sk_diag_section">Diagnostics</string>
+    <string name="sk_diag_sub_responsiveness">App responsiveness</string>
+    <string name="sk_diag_sub_data">Recorded data</string>
+
+    <string name="sk_diag_screen">Screen waits</string>
+    <string name="sk_diag_screen_desc">Records how long the folder list and the message list wait for their first data. A wait of more than one second also records what the app is doing at that moment and which network the phone is on.</string>
+    <string name="sk_diag_db">Database transactions</string>
+    <string name="sk_diag_db_desc">Records every transaction that waits long for the database or holds it long, and where it was started.</string>
+
+    <string name="sk_diag_stored_counting">Counting…</string>
+    <string name="sk_diag_stored_none">Nothing is recorded.</string>
+    <plurals name="sk_diag_stored">
+        <item quantity="one">Stored: %1$d file, %2$s, %3$s to %4$s</item>
+        <item quantity="other">Stored: %1$d files, %2$s, %3$s to %4$s</item>
+    </plurals>
+
+    <string name="sk_diag_keep_all">Keep everything</string>
+    <plurals name="sk_diag_keep_days">
+        <item quantity="one">Keep for %1$d day</item>
+        <item quantity="other">Keep for %1$d days</item>
+    </plurals>
+    <string name="sk_diag_keep_desc">Older recordings are deleted when this page is left and when the app starts.</string>
+
+    <string name="sk_diag_export">Export</string>
+    <string name="sk_diag_export_desc">Copies the recordings into a new dated subdirectory of a directory you choose.</string>
+    <string name="sk_diag_export_done">Exported to “%1$s”</string>
+    <string name="sk_diag_export_failed">The export failed: %1$s</string>
+    <string name="sk_diag_export_not_writable">This directory cannot be written to.</string>
+    <string name="sk_diag_share">Share</string>
+    <string name="sk_diag_share_desc">Hands the recordings to another app.</string>
+    <string name="sk_diag_share_subject">白い熊 FairEmail diagnostics</string>
+    <string name="sk_diag_purge">Delete recordings</string>
+    <string name="sk_diag_purge_desc">Deletes every recording. A warning says first what will be deleted.</string>
+    <plurals name="sk_diag_purge_message">
+        <item quantity="one">%1$d file, %2$s, will be deleted forever:</item>
+        <item quantity="other">%1$d files, %2$s, will be deleted forever:</item>
+    </plurals>
+    <string name="sk_diag_purge_confirm">Delete forever</string>
+
+    <string name="sk_diag_channel">Diagnostics</string>
+    <string name="sk_diag_recording">Recording diagnostics</string>
+    <string name="sk_diag_mark">Mark</string>
+    <string name="sk_diag_all_off">Turn all off</string>
+    <string name="sk_diag_marked">Mark #%1$d</string>
+</resources>
