@@ -2,6 +2,20 @@
 
 Changes this fork adds on top of stock FairEmail, newest first. Each release also lists the FairEmail versions it newly contains. FairEmail’s own complete changelog is `CHANGELOG.md`; the app shows this file above it.
 
+## 1.2344+002 — 2026-12-14
+
+### 白い熊 FairEmail
+
+* The same single-pass count as in the folder list now also serves the status line of a message list, the unified inbox and the folder picker (move, copy, select a folder). None of them slows down any more while operations are queued
+
+## 1.2344+001 — 2026-12-14
+
+### 白い熊 FairEmail
+
+* The folder list shows at once: what it showed last is displayed immediately on entering it and on coming back to it, and the fresh counts replace it in place
+* The folder list counts its messages in one pass. FairEmail multiplied every folder’s messages by its rules and its pending operations before counting, which made the list slow whenever operations were queued
+* UI page: a new section “Diagnostics”. Two recordings, each behind its own switch and off by default: “Screen waits” (how long the folder list and the message list wait for their first data, with what the app is doing when a wait passes one second) and “Database transactions” (transactions that wait long for the database or hold it long). The recordings can be exported, shared, kept for a number of days and deleted; a notification with “Mark” and “Turn all off” shows while anything records
+
 ## 1.2344+000 — 2026-12-12
 
 ### 白い熊 FairEmail
