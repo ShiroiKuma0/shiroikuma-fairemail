@@ -30,6 +30,24 @@ import java.util.List;
 
 @Dao
 public interface DaoFolder {
+    // shiroikuma fork: upstream joined every folder to its messages, its
+    // rules and its operations at once and counted distinct ids over that
+    // product (messages x rules x operations rows per folder), in
+    // getFoldersEx, liveFolders, queryUnified and liveFolderEx. There the
+    // messages are now counted in one grouped pass, the rules and the
+    // operations each on their own; the columns and their values are the
+    // same. This is the pass over the visible messages; its user adds the
+    // GROUP BY, and a condition on the folder where it wants one.
+    String skMessageCounts = "SELECT message.folder AS mfolder" +
+            "  , COUNT(*) AS messages" +
+            "  , COUNT(CASE WHEN message.content = 1 THEN 1 ELSE NULL END) AS content" +
+            "  , COUNT(CASE WHEN NOT message.ui_seen THEN 1 ELSE NULL END) AS unseen" +
+            "  , COUNT(CASE WHEN NOT message.ui_seen AND message.received > f.last_view THEN 1 ELSE NULL END) AS unexposed" +
+            "  , COUNT(CASE WHEN message.ui_flagged THEN 1 ELSE NULL END) AS flagged" +
+            "  FROM message" +
+            "  JOIN folder AS f ON f.id = message.folder" +
+            "  WHERE NOT message.ui_hide";
+
     @Query("SELECT * FROM folder" +
             " WHERE account = :account" +
             " AND (NOT :writable OR NOT read_only)" +
@@ -40,20 +58,18 @@ public interface DaoFolder {
             ", account.id AS accountId, account.pop AS accountProtocol, account.`order` AS accountOrder" +
             ", account.name AS accountName, account.category AS accountCategory, account.color AS accountColor" +
             ", account.state AS accountState, account.error AS accountError" +
-            ", COUNT(DISTINCT CASE WHEN rule.enabled THEN rule.id ELSE NULL END) rules" +
-            ", COUNT(DISTINCT message.id) AS messages" +
-            ", COUNT(DISTINCT CASE WHEN message.content = 1 THEN message.id ELSE NULL END) AS content" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen THEN message.id ELSE NULL END) AS unseen" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen AND message.received > folder.last_view THEN message.id ELSE NULL END) AS unexposed" +
-            ", COUNT(DISTINCT CASE WHEN message.ui_flagged THEN message.id ELSE NULL END) AS flagged" +
-            ", COUNT(DISTINCT CASE WHEN operation.state = 'executing' THEN operation.id ELSE NULL END) AS executing" +
+            ", (SELECT COUNT(*) FROM rule WHERE rule.folder = folder.id AND rule.enabled) AS rules" +
+            ", IFNULL(m.messages, 0) AS messages" +
+            ", IFNULL(m.content, 0) AS content" +
+            ", IFNULL(m.unseen, 0) AS unseen" +
+            ", IFNULL(m.unexposed, 0) AS unexposed" +
+            ", IFNULL(m.flagged, 0) AS flagged" +
+            ", (SELECT COUNT(*) FROM operation WHERE operation.folder = folder.id AND operation.state = 'executing') AS executing" +
             " FROM folder" +
             " LEFT JOIN account ON account.id = folder.account" +
-            " LEFT JOIN message ON message.folder = folder.id AND NOT message.ui_hide" +
-            " LEFT JOIN rule ON rule.folder = folder.id" +
-            " LEFT JOIN operation ON operation.folder = folder.id" +
-            " WHERE folder.account = :account AND account.synchronize" +
-            " GROUP BY folder.id")
+            " LEFT JOIN (" + skMessageCounts +
+            "  GROUP BY message.folder) AS m ON m.mfolder = folder.id" +
+            " WHERE folder.account = :account AND account.synchronize")
     List<TupleFolderEx> getFoldersEx(long account);
 
     @Query("SELECT folder.* FROM folder" +
@@ -76,52 +92,49 @@ public interface DaoFolder {
             " WHERE account.`synchronize`")
     List<TupleFolderSort> getSortedFolders();
 
+    // shiroikuma fork: counted through skMessageCounts, see the top of this file
     @Transaction
     @Query("SELECT folder.*" +
             ", account.id AS accountId, account.pop AS accountProtocol, account.`order` AS accountOrder" +
             ", account.name AS accountName, account.category AS accountCategory, account.color AS accountColor" +
             ", account.state AS accountState, account.error AS accountError" +
-            ", COUNT(DISTINCT CASE WHEN rule.enabled THEN rule.id ELSE NULL END) rules" +
-            ", COUNT(DISTINCT CASE WHEN message.ui_hide THEN NULL ELSE message.id END) AS messages" +
-            ", COUNT(DISTINCT CASE WHEN message.content = 1 AND NOT message.ui_hide THEN message.id ELSE NULL END) AS content" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen AND NOT message.ui_hide THEN message.id ELSE NULL END) AS unseen" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen AND NOT message.ui_hide AND message.received > folder.last_view THEN message.id ELSE NULL END) AS unexposed" +
-            ", COUNT(DISTINCT CASE WHEN message.ui_flagged AND NOT message.ui_hide THEN message.id ELSE NULL END) AS flagged" +
-            ", COUNT(DISTINCT CASE WHEN operation.state = 'executing' THEN operation.id ELSE NULL END) AS executing" +
+            ", (SELECT COUNT(*) FROM rule WHERE rule.folder = folder.id AND rule.enabled) AS rules" +
+            ", IFNULL(m.messages, 0) AS messages" +
+            ", IFNULL(m.content, 0) AS content" +
+            ", IFNULL(m.unseen, 0) AS unseen" +
+            ", IFNULL(m.unexposed, 0) AS unexposed" +
+            ", IFNULL(m.flagged, 0) AS flagged" +
+            ", (SELECT COUNT(*) FROM operation WHERE operation.folder = folder.id AND operation.state = 'executing') AS executing" +
             " FROM folder" +
             " JOIN account ON account.id = folder.account" +
-            " LEFT JOIN message ON message.folder = folder.id" +
-            " LEFT JOIN rule ON rule.folder = folder.id" +
-            " LEFT JOIN operation ON operation.folder = folder.id" +
+            " LEFT JOIN (" + skMessageCounts +
+            "  GROUP BY message.folder) AS m ON m.mfolder = folder.id" +
             " WHERE CASE WHEN :primary THEN account.`primary` ELSE" +
             "  CASE WHEN :account IS NULL" +
             "   THEN folder.unified AND account.synchronize" +
             "   ELSE folder.account = :account AND account.synchronize" +
             "  END" +
-            " END" +
-            " GROUP BY folder.id")
+            " END")
     LiveData<List<TupleFolderEx>> liveFolders(Long account, boolean primary);
 
     final String queryUnified = "SELECT folder.*" +
             ", account.id AS accountId, account.pop AS accountProtocol, account.`order` AS accountOrder" +
             ", account.name AS accountName, account.category AS accountCategory, account.color AS accountColor" +
             ", account.state AS accountState, account.error AS accountError" +
-            ", COUNT(DISTINCT CASE WHEN rule.enabled THEN rule.id ELSE NULL END) rules" +
-            ", COUNT(DISTINCT message.id) AS messages" +
-            ", COUNT(DISTINCT CASE WHEN message.content = 1 THEN message.id ELSE NULL END) AS content" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen THEN message.id ELSE NULL END) AS unseen" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen AND message.received > folder.last_view THEN message.id ELSE NULL END) AS unexposed" +
-            ", COUNT(DISTINCT CASE WHEN message.ui_flagged THEN message.id ELSE NULL END) AS flagged" +
-            ", COUNT(DISTINCT CASE WHEN operation.state = 'executing' THEN operation.id ELSE NULL END) AS executing" +
+            ", (SELECT COUNT(*) FROM rule WHERE rule.folder = folder.id AND rule.enabled) AS rules" +
+            ", IFNULL(m.messages, 0) AS messages" +
+            ", IFNULL(m.content, 0) AS content" +
+            ", IFNULL(m.unseen, 0) AS unseen" +
+            ", IFNULL(m.unexposed, 0) AS unexposed" +
+            ", IFNULL(m.flagged, 0) AS flagged" +
+            ", (SELECT COUNT(*) FROM operation WHERE operation.folder = folder.id AND operation.state = 'executing') AS executing" +
             " FROM folder" +
             " JOIN account ON account.id = folder.account" +
-            " LEFT JOIN message ON message.folder = folder.id AND NOT message.ui_hide" +
-            " LEFT JOIN rule ON rule.folder = folder.id" +
-            " LEFT JOIN operation ON operation.folder = folder.id" +
+            " LEFT JOIN (" + skMessageCounts +
+            "  GROUP BY message.folder) AS m ON m.mfolder = folder.id" +
             " WHERE account.`synchronize`" +
             " AND ((:type IS NULL AND folder.unified) OR folder.type = :type)" +
-            " AND (:category IS NULL OR account.category = :category)" +
-            " GROUP BY folder.id";
+            " AND (:category IS NULL OR account.category = :category)";
 
     @Query(queryUnified)
     LiveData<List<TupleFolderEx>> liveUnified(String type, String category);
@@ -141,20 +154,19 @@ public interface DaoFolder {
             ", account.id AS accountId, account.pop AS accountProtocol, account.`order` AS accountOrder" +
             ", account.name AS accountName, account.category AS accountCategory, account.color AS accountColor" +
             ", account.state AS accountState, account.error AS accountError" +
-            ", COUNT(DISTINCT CASE WHEN rule.enabled THEN rule.id ELSE NULL END) rules" +
-            ", COUNT(DISTINCT message.id) AS messages" +
-            ", COUNT(DISTINCT CASE WHEN message.content = 1 THEN message.id ELSE NULL END) AS content" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen THEN message.id ELSE NULL END) AS unseen" +
-            ", COUNT(DISTINCT CASE WHEN NOT message.ui_seen AND message.received > folder.last_view THEN message.id ELSE NULL END) AS unexposed" +
-            ", COUNT(DISTINCT CASE WHEN message.ui_flagged THEN message.id ELSE NULL END) AS flagged" +
-            ", COUNT(DISTINCT CASE WHEN operation.state = 'executing' THEN operation.id ELSE NULL END) AS executing" +
+            ", (SELECT COUNT(*) FROM rule WHERE rule.folder = folder.id AND rule.enabled) AS rules" +
+            ", IFNULL(m.messages, 0) AS messages" +
+            ", IFNULL(m.content, 0) AS content" +
+            ", IFNULL(m.unseen, 0) AS unseen" +
+            ", IFNULL(m.unexposed, 0) AS unexposed" +
+            ", IFNULL(m.flagged, 0) AS flagged" +
+            ", (SELECT COUNT(*) FROM operation WHERE operation.folder = folder.id AND operation.state = 'executing') AS executing" +
             " FROM folder" +
             " LEFT JOIN account ON account.id = folder.account" +
-            " LEFT JOIN message ON message.folder = folder.id AND NOT message.ui_hide" +
-            " LEFT JOIN rule ON rule.folder = folder.id" +
-            " LEFT JOIN operation ON operation.folder = folder.id" +
-            " WHERE folder.id = :id" +
-            " GROUP BY folder.id")
+            " LEFT JOIN (" + skMessageCounts +
+            "  AND message.folder = :id" +
+            "  GROUP BY message.folder) AS m ON m.mfolder = folder.id" +
+            " WHERE folder.id = :id")
     LiveData<TupleFolderEx> liveFolderEx(long id);
 
     @Query(TupleFolderView.query)
