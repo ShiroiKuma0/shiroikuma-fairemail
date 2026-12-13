@@ -104,7 +104,9 @@ public class FragmentFolders extends FragmentBase {
     private RecyclerView rvFolder;
     private ContentLoadingProgressBar pbWait;
 
-    // shiroikuma fork: UI -> Diagnostics, the wait for the first data
+    // shiroikuma fork: the folders each list showed last, by account and kind
+    private static final java.util.Map<String, List<TupleFolderEx>> skShown =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private SkDiag.Wait skWait;
     private Group grpHintActions;
     private Group grpHintSync;
@@ -487,18 +489,31 @@ public class FragmentFolders extends FragmentBase {
                 }
             });
 
+        // shiroikuma fork: what this list showed last is shown at once, and
+        // the fresh result replaces it in place, so that coming back to the
+        // list never waits for the counts
         final String skKey = account + ":" + primary;
         skWait = SkDiag.begin("folders " + skKey);
+        List<TupleFolderEx> skLast = skShown.get(skKey);
+        if (skLast != null) {
+            adapter.set(skLast);
+            pbWait.setVisibility(View.GONE);
+            grpReady.setVisibility(View.VISIBLE);
+            SkDiag.end(skWait, "the " + skLast.size() + " folders shown last");
+            skWait = SkDiag.begin("folders " + skKey + " fresh");
+        }
 
         // Observe folders
         db.folder().liveFolders(account < 0 ? null : account, primary).observe(getViewLifecycleOwner(), new Observer<List<TupleFolderEx>>() {
             @Override
             public void onChanged(@Nullable List<TupleFolderEx> folders) {
                 if (folders == null) {
+                    skShown.remove(skKey);
                     finish();
                     return;
                 }
 
+                skShown.put(skKey, folders);
                 SkDiag.end(skWait, folders.size() + " folders");
 
                 adapter.set(folders);
