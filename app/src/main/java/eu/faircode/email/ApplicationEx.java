@@ -213,6 +213,9 @@ public class ApplicationEx extends Application
         // iteration keep that effect on a per-role basis after the role refactor.
         CustomFont.migrateLegacyWeightIfNeeded(this);
 
+        // shiroikuma fork: the switches of UI -> Diagnostics
+        SkDiag.init(this);
+
         prev = Thread.getDefaultUncaughtExceptionHandler();
 
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

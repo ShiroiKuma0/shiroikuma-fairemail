@@ -27,4 +27,8 @@
     <external-files-path
         name="avatars"
         path="avatars" />
+    <!-- shiroikuma fork: sharing the diagnostics files -->
+    <external-files-path
+        name="diag"
+        path="diag" />
 </paths>

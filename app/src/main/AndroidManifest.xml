@@ -768,6 +768,11 @@
             android:name=".FullSync$StopReceiver"
             android:exported="false" />
 
+        <!-- shiroikuma fork: Mark and Turn all off of the diagnostics notification -->
+        <receiver
+            android:name=".SkDiag$Receiver"
+            android:exported="false" />
+
         <receiver
             android:name=".ReceiverAutoStart"
             android:exported="true">

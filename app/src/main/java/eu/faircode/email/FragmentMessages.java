@@ -2410,6 +2410,8 @@ public class FragmentMessages extends FragmentBase
         LocalBroadcastManager lbm = LocalBroadcastManager.getInstance(getContext());
         lbm.unregisterReceiver(treceiver);
 
+        SkDiag.abandon(skWait);
+
         super.onDestroyView();
     }
 
@@ -7981,6 +7983,10 @@ public class FragmentMessages extends FragmentBase
 
         initialized = false;
         loading = false;
+        // shiroikuma fork: UI -> Diagnostics, the wait for the first list
+        SkDiag.abandon(skWait);
+        skWait = SkDiag.begin("messages " + viewType + " folder=" + folder +
+                (thread == null ? "" : " thread") + " threading=" + threading);
         vmodel.setCallback(getViewLifecycleOwner(), callback);
         vmodel.setObserver(getViewLifecycleOwner(), observer);
     }
@@ -8037,11 +8043,15 @@ public class FragmentMessages extends FragmentBase
         }
     };
 
+    private SkDiag.Wait skWait;
+
     private Observer<PagedList<TupleMessageEx>> observer = new Observer<PagedList<TupleMessageEx>>() {
         @Override
         public void onChanged(@Nullable PagedList<TupleMessageEx> messages) {
             if (messages == null)
                 return;
+
+            SkDiag.end(skWait, messages.size() + " rows");
 
             if (viewType != AdapterMessage.ViewType.SEARCH)
                 setCount(messages.size() <= 1 ? null : NF.format(messages.size()));

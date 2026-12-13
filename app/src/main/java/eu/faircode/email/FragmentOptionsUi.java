@@ -16,6 +16,8 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
@@ -97,6 +99,9 @@ public class FragmentOptionsUi extends FragmentBase {
     private static final int REQUEST_EXIM_DIR = 1;
     private static final int REQUEST_EXIM_EXPORT = 2;
     private static final int REQUEST_EXIM_IMPORT = 3;
+    private static final int REQUEST_DIAG_EXPORT = 4;
+
+    private TextView tvDiagStored;
 
     /**
      * True while an import is writing preferences in bulk. ActivityBase checks this
@@ -333,6 +338,10 @@ public class FragmentOptionsUi extends FragmentBase {
                     });
         }
 
+        page.add("diag", getString(R.string.sk_diag_section),
+                R.drawable.twotone_bug_report_24, R.color.customColorSectionWarning,
+                body -> addDiagRows(body));
+
         page.add("maintenance", getString(R.string.sk_page_sec_maintenance),
                 R.drawable.twotone_restart_alt_24, R.color.customColorSectionWarning,
                 body -> {
@@ -386,6 +395,265 @@ public class FragmentOptionsUi extends FragmentBase {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
+    }
+
+    // --- Diagnostics: every recording behind its own switch, all off by default ---
+
+    private void addDiagRows(LinearLayout body) {
+        final Context context = body.getContext();
+
+        SkPage.subHeading(body, getString(R.string.sk_diag_sub_responsiveness));
+        for (final SkDiag.Group group : SkDiag.Group.values()) {
+            final SwitchCompat sw = new SwitchCompat(context);
+            if (CustomThemeColors.isCustomTheme(context))
+                SkWidgets.styleSwitch(sw);
+            SkWidgets.labelIcon(sw, R.drawable.twotone_bug_report_24,
+                    SkPage.color(context, R.color.customColorMenuView), 18);
+            sw.setText(group.titleRes);
+            sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            sw.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            sw.setTextColor(colorText);
+            sw.setLayoutParams(rowParams(ViewGroup.LayoutParams.MATCH_PARENT, 4));
+            sw.setChecked(SkDiag.isOn(group));
+            LinearLayout item = ruledItem(body);
+            item.addView(sw);
+
+            TextView desc = SkPage.note(context, getString(group.descRes));
+            desc.setLayoutParams(rowParams(ViewGroup.LayoutParams.MATCH_PARENT, 2));
+            item.addView(desc);
+
+            sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                    // The switches live in their own preference file, so writing them
+                    // never trips the restart listener of the settings activity
+                    SkDiag.set(context, group, isChecked);
+                    refreshDiagStored();
+                }
+            });
+        }
+
+        SkPage.subHeading(body, getString(R.string.sk_diag_sub_data));
+
+        tvDiagStored = SkPage.note(context, getString(R.string.sk_diag_stored_counting));
+        body.addView(tvDiagStored);
+
+        // Keep for N days: 0 keeps everything
+        LinearLayout keep = ruledItem(body);
+        final TextView keepLabel = new TextView(context);
+        keepLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        keepLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        keepLabel.setTextColor(colorText);
+        keepLabel.setLayoutParams(rowParams(ViewGroup.LayoutParams.MATCH_PARENT, 4));
+        keepLabel.setText(keepLabelText(SkDiag.getKeepDays(context)));
+        keep.addView(keepLabel);
+        android.widget.SeekBar keepSlider = new android.widget.SeekBar(context);
+        keepSlider.setMax(30);
+        keepSlider.setProgress(Math.min(30, SkDiag.getKeepDays(context)));
+        keepSlider.setLayoutParams(rowParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        keep.addView(keepSlider);
+        TextView keepDesc = SkPage.note(context, getString(R.string.sk_diag_keep_desc));
+        keepDesc.setLayoutParams(rowParams(ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        keep.addView(keepDesc);
+        keepSlider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                keepLabel.setText(keepLabelText(progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                SkDiag.setKeepDays(context, seekBar.getProgress());
+            }
+        });
+
+        SkPage.pill(body, getString(R.string.sk_diag_export),
+                getString(R.string.sk_diag_export_desc), true, true, false,
+                R.drawable.twotone_folder_open_24, R.color.customColorMenuShare,
+                v -> pickDiagExportDir());
+        SkPage.pill(body, getString(R.string.sk_diag_share),
+                getString(R.string.sk_diag_share_desc), false, true, false,
+                R.drawable.twotone_share_24, R.color.customColorMenuShare,
+                v -> shareDiag());
+        SkPage.pill(body, getString(R.string.sk_diag_purge),
+                getString(R.string.sk_diag_purge_desc), false, false, true,
+                R.drawable.twotone_delete_forever_24, R.color.customColorMenuDelete,
+                v -> confirmDiagPurge());
+
+        refreshDiagStored();
+    }
+
+    private CharSequence keepLabelText(int days) {
+        return (days <= 0
+                ? getString(R.string.sk_diag_keep_all)
+                : getResources().getQuantityString(R.plurals.sk_diag_keep_days, days, days));
+    }
+
+    private String diagSize(long bytes) {
+        return Helper.humanReadableByteCount(bytes);
+    }
+
+    // Counted off the main thread: a day of recording can be large
+    private void refreshDiagStored() {
+        final Context context = getContext();
+        final TextView target = tvDiagStored;
+        if (context == null || target == null)
+            return;
+        final Context app = context.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String text;
+                try {
+                    SkDiag.Summary s = SkDiag.summarize(app);
+                    if (s.files == 0)
+                        text = app.getString(R.string.sk_diag_stored_none);
+                    else
+                        text = app.getResources().getQuantityString(R.plurals.sk_diag_stored,
+                                s.files, s.files, diagSize(s.bytes), s.days.firstKey(), s.days.lastKey());
+                } catch (Throwable ex) {
+                    Log.w(ex);
+                    return;
+                }
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        target.setText(text);
+                    }
+                });
+            }
+        }, "sk-diag-count").start();
+    }
+
+    private void pickDiagExportDir() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                        android.provider.DocumentsContract.buildDocumentUri(
+                                "com.android.externalstorage.documents", "primary:tmp"));
+            startActivityForResult(intent, REQUEST_DIAG_EXPORT);
+        } catch (Throwable ex) {
+            Log.unexpectedError(getParentFragmentManager(), ex);
+        }
+    }
+
+    private void runDiagExport(final Uri tree) {
+        final Context context = getContext();
+        if (context == null)
+            return;
+        final Context app = context.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String message;
+                try {
+                    message = app.getString(R.string.sk_diag_export_done, SkDiag.export(app, tree));
+                } catch (Throwable ex) {
+                    Log.w(ex);
+                    message = app.getString(R.string.sk_diag_export_failed,
+                            ex.getMessage() == null ? ex.toString() : ex.getMessage());
+                }
+                final String shown = message;
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        ToastEx.makeText(app, shown, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "sk-diag-export").start();
+    }
+
+    private void shareDiag() {
+        final Context context = getContext();
+        if (context == null)
+            return;
+        try {
+            Intent share = SkDiag.shareIntent(context);
+            if (share == null)
+                ToastEx.makeText(context, R.string.sk_diag_stored_none, Toast.LENGTH_SHORT).show();
+            else
+                startActivity(share);
+        } catch (Throwable ex) {
+            Log.unexpectedError(getParentFragmentManager(), ex);
+        }
+    }
+
+    // The warning says what goes: how many files, how big, which days and hours
+    private void confirmDiagPurge() {
+        final Context context = getContext();
+        if (context == null)
+            return;
+        final Context app = context.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final SkDiag.Summary s;
+                try {
+                    s = SkDiag.summarize(app);
+                } catch (Throwable ex) {
+                    Log.w(ex);
+                    return;
+                }
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Context context = getContext();
+                        if (context == null)
+                            return;
+                        if (s.files == 0) {
+                            ToastEx.makeText(context, R.string.sk_diag_stored_none, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        StringBuilder sb = new StringBuilder();
+                        sb.append(getResources().getQuantityString(R.plurals.sk_diag_purge_message,
+                                s.files, s.files, diagSize(s.bytes)));
+                        java.text.SimpleDateFormat clock =
+                                new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US);
+                        for (java.util.Map.Entry<String, long[]> day : s.days.entrySet())
+                            sb.append("\n").append(day.getKey()).append("  ")
+                                    .append(clock.format(new java.util.Date(day.getValue()[0])))
+                                    .append("–")
+                                    .append(clock.format(new java.util.Date(day.getValue()[1])));
+                        Pills.destructive(new AlertDialog.Builder(context)
+                                .setIcon(R.drawable.twotone_warning_24)
+                                .setTitle(R.string.sk_diag_purge)
+                                .setMessage(sb)
+                                .setPositiveButton(R.string.sk_diag_purge_confirm, (dialog, which) -> {
+                                    SkDiag.purge(app);
+                                    refreshDiagStored();
+                                })
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show());
+                    }
+                });
+            }
+        }, "sk-diag-count").start();
+    }
+
+    @Override
+    public void onPause() {
+        // Keep for N days is applied on leaving the page
+        final Context context = getContext();
+        if (context != null) {
+            final Context app = context.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        SkDiag.cleanup(app);
+                    } catch (Throwable ex) {
+                        Log.w(ex);
+                    }
+                }
+            }, "sk-diag-cleanup").start();
+        }
+        super.onPause();
     }
 
     // Buttons, switches and marks made in code do not pass the view inflater
@@ -1151,6 +1419,10 @@ public class FragmentOptionsUi extends FragmentBase {
                 case REQUEST_EXIM_IMPORT:
                     if (resultCode == RESULT_OK && data != null && data.getData() != null)
                         runImport(selectedCats(), data.getData());
+                    break;
+                case REQUEST_DIAG_EXPORT:
+                    if (resultCode == RESULT_OK && data != null && data.getData() != null)
+                        runDiagExport(data.getData());
                     break;
             }
         } catch (Throwable ex) {
