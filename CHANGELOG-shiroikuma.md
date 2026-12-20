@@ -2,6 +2,12 @@
 
 Changes this fork adds on top of stock FairEmail, newest first. Each release also lists the FairEmail versions it newly contains. FairEmail’s own complete changelog is `CHANGELOG.md`; the app shows this file above it.
 
+## 1.2345+001 — 2026-12-20
+
+### 白い熊 FairEmail
+
+* The filter head no longer takes room above every list. The search field and the filters are folded away and each has an icon in the top bar: the magnifier shows the search field and opens the keyboard, the funnel shows the share bar, the filter row and the fold-under. A second tap folds them away again. The funnel carries the number of filters that are on, so a narrowed list is still recognisable while the filters are out of sight. This holds for messages, folders, contacts, rules, templates and the log
+
 ## 1.2345+000 — 2026-12-20
 
 ### 白い熊 FairEmail
