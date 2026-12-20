@@ -576,6 +576,11 @@ public class AdapterContact extends RecyclerView.Adapter<AdapterContact.ViewHold
         return selected.size();
     }
 
+    // shiroikuma fork: for the count of the filter head
+    int skTotal() {
+        return all.size();
+    }
+
     @Override
     @NonNull
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {

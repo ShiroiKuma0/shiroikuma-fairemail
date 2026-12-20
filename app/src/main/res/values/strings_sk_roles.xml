@@ -12,6 +12,7 @@
     <string name="sk_sec_marks">Check boxes and radio buttons</string>
     <string name="sk_sec_fields">Text fields</string>
     <string name="sk_sec_status">Status marks</string>
+    <string name="sk_sec_filters">Filters</string>
     <string name="sk_sec_toasts">Toasts and hints</string>
     <string name="sk_sec_i_messages">Screens: messages</string>
     <string name="sk_sec_i_compose">Screens: writing a message</string>
@@ -104,6 +105,19 @@
     <string name="sk_role_verified">Verified</string>
     <string name="sk_role_accept">Accept</string>
     <string name="sk_role_decline">Decline</string>
+    <string name="sk_role_filter_field_frame">Search field frame</string>
+    <string name="sk_role_filter_field_text">Search field text</string>
+    <string name="sk_role_filter_count">Count: found</string>
+    <string name="sk_role_filter_count_total">Count: total, and the hint</string>
+    <string name="sk_role_filter_chip_frame">Fold button and foot pills</string>
+    <string name="sk_role_filter_chip_text">Chip text</string>
+    <string name="sk_role_filter_panel_frame">Fold-under frame</string>
+    <string name="sk_role_filter_badge">Badge ground</string>
+    <string name="sk_role_filter_badge_text">Badge number</string>
+    <string name="sk_role_filter_help">Help line</string>
+    <string name="sk_role_filter_base">Chips: all, order of the list</string>
+    <string name="sk_role_filter_unread">State: unread</string>
+    <string name="sk_role_filter_read">State: read</string>
     <string name="sk_role_toast_ground">Toast ground</string>
     <string name="sk_role_toast_frame">Toast frame</string>
     <string name="sk_role_toast_text">Toast text</string>

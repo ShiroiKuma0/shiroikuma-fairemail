@@ -282,6 +282,7 @@ public class StateExport {
             return false;
         return CustomThemeColors.isCustomColorPref(key) ||
                 SkPage.isPageKey(key) ||
+                SkFilters.isFilterKey(key) ||
                 key.startsWith("custom_font_") ||
                 "theme".equals(key) || "beige".equals(key) ||
                 "subject_lines_narrow".equals(key) || "sender_italic".equals(key);

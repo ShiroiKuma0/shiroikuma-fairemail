@@ -383,7 +383,7 @@ final class SkPage {
     }
 
     // A wrapping row of children, each as wide as its content
-    private static class Flow extends ViewGroup {
+    static class Flow extends ViewGroup {
         private final int hGap;
         private final int vGap;
 

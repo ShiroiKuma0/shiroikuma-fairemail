@@ -1995,6 +1995,11 @@ public class AdapterFolder extends RecyclerView.Adapter<AdapterFolder.ViewHolder
         return selected.size();
     }
 
+    // shiroikuma fork: for the count of the filter head
+    int skTotal() {
+        return all.size();
+    }
+
     @Override
     public int getItemViewType(int position) {
         if (listener == null)

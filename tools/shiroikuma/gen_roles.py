@@ -37,6 +37,7 @@ SECTIONS = [
     ("marks", "Check boxes and radio buttons", "チェックボックスとラジオボタン", "twotone_checklist_24", "section_controls"),
     ("fields", "Text fields", "入力欄", "twotone_edit_24", "section_words"),
     ("status", "Status marks", "状態の表示", "twotone_verified_24", "section_base"),
+    ("filters", "Filters", "絞り込み", "twotone_filter_alt_24", "section_controls"),
     ("toasts", "Toasts and hints", "トーストとヒント", "twotone_bolt_24", "section_flash"),
     ("page", "This page", "このページ", "twotone_article_24", "section_base"),
 ]
@@ -134,6 +135,20 @@ ROLES = [
     ("status", "verified", "#00A550", "Verified", "検証済み"),
     ("status", "accept", "#00A550", "Accept", "承諾"),
     ("status", "decline", "#FF0000", "Decline", "辞退"),
+
+    ("filters", "filter_field_frame", "=accent", "Search field frame", "検索欄の枠"),
+    ("filters", "filter_field_text", "=text_primary", "Search field text", "検索欄の文字"),
+    ("filters", "filter_count", "=text_primary", "Count: found", "件数：該当"),
+    ("filters", "filter_count_total", "=hint", "Count: total, and the hint", "件数：全体とヒント"),
+    ("filters", "filter_chip_frame", "=accent", "Fold button and foot pills", "折りたたみボタンと下端のピル"),
+    ("filters", "filter_chip_text", "=text_primary", "Chip text", "チップの文字"),
+    ("filters", "filter_panel_frame", "=accent", "Fold-under frame", "折りたたみ欄の枠"),
+    ("filters", "filter_badge", "=accent", "Badge ground", "バッジの地"),
+    ("filters", "filter_badge_text", "=background", "Badge number", "バッジの数字"),
+    ("filters", "filter_help", "=note", "Help line", "説明の行"),
+    ("filters", "filter_base", "=accent", "Chips: all, order of the list", "チップ：すべて・並び順"),
+    ("filters", "filter_unread", "#00B0FF", "State: unread", "状態：未読"),
+    ("filters", "filter_read", "#8C8C00", "State: read", "状態：既読"),
 
     ("toasts", "toast_ground", "=background", "Toast ground", "トーストの地"),
     ("toasts", "toast_frame", "=accent", "Toast frame", "トーストの枠"),

@@ -12,6 +12,7 @@
     <string name="sk_sec_marks">チェックボックスとラジオボタン</string>
     <string name="sk_sec_fields">入力欄</string>
     <string name="sk_sec_status">状態の表示</string>
+    <string name="sk_sec_filters">絞り込み</string>
     <string name="sk_sec_toasts">トーストとヒント</string>
     <string name="sk_sec_i_messages">画面：メッセージ</string>
     <string name="sk_sec_i_compose">画面：メッセージの作成</string>
@@ -104,6 +105,19 @@
     <string name="sk_role_verified">検証済み</string>
     <string name="sk_role_accept">承諾</string>
     <string name="sk_role_decline">辞退</string>
+    <string name="sk_role_filter_field_frame">検索欄の枠</string>
+    <string name="sk_role_filter_field_text">検索欄の文字</string>
+    <string name="sk_role_filter_count">件数：該当</string>
+    <string name="sk_role_filter_count_total">件数：全体とヒント</string>
+    <string name="sk_role_filter_chip_frame">折りたたみボタンと下端のピル</string>
+    <string name="sk_role_filter_chip_text">チップの文字</string>
+    <string name="sk_role_filter_panel_frame">折りたたみ欄の枠</string>
+    <string name="sk_role_filter_badge">バッジの地</string>
+    <string name="sk_role_filter_badge_text">バッジの数字</string>
+    <string name="sk_role_filter_help">説明の行</string>
+    <string name="sk_role_filter_base">チップ：すべて・並び順</string>
+    <string name="sk_role_filter_unread">状態：未読</string>
+    <string name="sk_role_filter_read">状態：既読</string>
     <string name="sk_role_toast_ground">トーストの地</string>
     <string name="sk_role_toast_frame">トーストの枠</string>
     <string name="sk_role_toast_text">トーストの文字</string>
