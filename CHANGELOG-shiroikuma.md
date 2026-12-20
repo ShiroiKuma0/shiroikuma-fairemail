@@ -2,6 +2,17 @@
 
 Changes this fork adds on top of stock FairEmail, newest first. Each release also lists the FairEmail versions it newly contains. FairEmail’s own complete changelog is `CHANGELOG.md`; the app shows this file above it.
 
+## 1.2344+003 — 2026-12-19
+
+### 白い熊 FairEmail
+
+* The filter look of the black-yellow theme, under the Custom theme. A list that is narrowed now has one head above it: a search field that is always visible, with the count and a ✕ that clears every filter; a share bar where the entries fall into exclusive states; a row that shows what is on as tokens, or the pinned filters when nothing is on; and a fold button with the number of things that are on. The fold button opens the filters in place, one line per group, or every chip in view with “All”. Filtering is live, the fold-under stays open until it is folded, and it moves out of the way while the list is scrolled down
+* Message list (unified inbox and folders): the head takes the place of the magnifier, of “Sort on”, of “Filter out” and of the three quick filter icons. States “All”, “Unread”, “Read” with the folder’s counts, also as the share bar: a tap on a segment chooses that state, held it shows its name and count. “Show only”: starred, unstarred, known senders, a language. “Hide”: hidden messages, deleted ones. “Sort by”: the twelve orders, a second tap reverses the chosen one. The search key starts FairEmail’s search with the text; the ⋮ in the field opens the search dialog with all its options
+* Folder list: search by name typed straight into the field, “Subscribed”, “Hidden”, “Unread first”, “Synchronized first”. Contacts: search and “Blocked senders”. Rules and templates: search and the three orders. Log: each kind of entry can be hidden
+* Chips are dragged after a long press: within their group, up into the row to pin them, back down to unpin; group lines by their heading. Held and let go, a chip says what it does. “Reset filter order” in Maintenance puts everything back
+* UI page: a new section “Filters” with 13 colour roles and four measures (frame, glow, share bar height, dimming). Order, pins and measures travel in the UI export
+* Every other theme keeps FairEmail’s menus as they were
+
 ## 1.2344+002 — 2026-12-14
 
 ### 白い熊 FairEmail
