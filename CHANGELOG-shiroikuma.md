@@ -2,6 +2,31 @@
 
 Changes this fork adds on top of stock FairEmail, newest first. Each release also lists the FairEmail versions it newly contains. FairEmail’s own complete changelog is `CHANGELOG.md`; the app shows this file above it.
 
+## Unreleased
+
+### 白い熊 FairEmail
+
+* Rebased the fork onto upstream FairEmail 1.2345, 29 commits. All fork features are carried over unchanged. The new strings are untranslatable in FairEmail itself, so no Japanese was needed. Android Gradle Plugin 9.4.1 → 9.5.3
+
+### Upstream FairEmail 1.2345
+
+#### 1.2345 — 2026-12-19
+
+* Added [EasyPrivacy](https://easylist.to/) (privacy settings tab page)
+* Improved S/MIME EC keys support
+* Small improvements and minor bug fixes
+* Updated [Public Suffix List](https://github.com/publicsuffix/list)
+* Updated [translations](https://crowdin.com/project/open-source-email)
+
+What this means in the app, beyond upstream’s own lines:
+
+* Privacy settings carry a second tracker list beside Disconnect: EasyPrivacy, downloadable, with weekly updates, and usable to warn about tracking links and to recognise tracking images. The image switches of both lists are greyed out while “Disable tracking” is off
+* S/MIME works with elliptic-curve certificates for signing, encrypting and sending, not only with RSA
+* A message shared as text now starts with its reply header (sender, date, subject)
+* Client certificates should work with Bouncy Castle; an invalid SSL key error and a crash in Bouncy Castle are avoided; a misleading Outlook error message is explained
+* The TLS switch in the connection settings is called “FIPS mode” again, in every language
+* A new debug option “Viewport extra” in the miscellaneous settings
+
 ## 1.2344+003 — 2026-12-19
 
 ### 白い熊 FairEmail
