@@ -2,4 +2,6 @@
 <resources>
     <item name="sk_tooltip_text" type="id" />
     <item name="sk_tooltip_set" type="id" />
+    <item name="sk_filters_search" type="id" />
+    <item name="sk_filters_filter" type="id" />
 </resources>

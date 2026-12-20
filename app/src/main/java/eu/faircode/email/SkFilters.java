@@ -30,6 +30,7 @@ import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.text.Editable;
 import android.text.InputType;
@@ -45,6 +46,8 @@ import android.view.DragEvent;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,6 +62,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -78,7 +82,9 @@ import java.util.Map;
 // sizes. A screen describes its filters as groups of chips and is told about
 // every tap; the head keeps the order, the pins and the fold state per screen.
 // It is shown under the Custom theme only: every other theme keeps the menus
-// of upstream.
+// of upstream. Here the head is folded away until it is asked for: the search
+// field and the filters each have an icon in the top bar (menu), the one of
+// the filters with the number of things that are on.
 final class SkFilters {
     static final String PREFIX = "sk_filters_";
 
@@ -196,6 +202,11 @@ final class SkFilters {
     private final NumberFormat NF = NumberFormat.getNumberInstance();
 
     private LinearLayout root;
+    private LinearLayout field;
+    private LinearLayout section;
+    private boolean searchable;
+    private boolean showSearch;
+    private boolean showFilters;
     private EditText etQuery;
     private TextView tvTextClear;
     private TextView tvClear;
@@ -313,7 +324,8 @@ final class SkFilters {
         });
 
         // The search field
-        LinearLayout field = new LinearLayout(context);
+        searchable = (hintRes != 0);
+        field = new LinearLayout(context);
         field.setOrientation(LinearLayout.HORIZONTAL);
         field.setGravity(Gravity.CENTER_VERTICAL);
         field.setMinimumHeight(dp(44));
@@ -419,13 +431,19 @@ final class SkFilters {
         root.addView(field, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // The filters: what the icon in the top bar shows and folds away
+        section = new LinearLayout(context);
+        section.setOrientation(LinearLayout.VERTICAL);
+        root.addView(section, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         // The share bar
         bar = new Bar(context);
         bar.setVisibility(View.GONE);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(20));
         blp.setMargins(dp(10), 0, dp(10), 0);
-        root.addView(bar, blp);
+        section.addView(bar, blp);
 
         // The filter row
         row = new LinearLayout(context);
@@ -471,7 +489,7 @@ final class SkFilters {
             }
         });
         row.addView(fold, new LinearLayout.LayoutParams(dp(46), dp(44)));
-        root.addView(row, new LinearLayout.LayoutParams(
+        section.addView(row, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // The fold-under
@@ -483,7 +501,132 @@ final class SkFilters {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.topMargin = dp(2);
         plp.bottomMargin = dp(2);
-        root.addView(panel, plp);
+        section.addView(panel, plp);
+        show();
+    }
+
+    // --- folded away until asked for ---
+
+    // A list that is not searched keeps its count and the clearing with the filters
+    private void show() {
+        boolean search = (showSearch || (!searchable && showFilters));
+        field.setVisibility(search ? View.VISIBLE : View.GONE);
+        section.setVisibility(showFilters ? View.VISIBLE : View.GONE);
+        root.setVisibility(search || showFilters ? View.VISIBLE : View.GONE);
+    }
+
+    private void toggleSearch() {
+        showSearch = !showSearch;
+        if (!showSearch) {
+            Helper.hideKeyboard(etQuery);
+            // A text that narrows the list does not stay on out of sight
+            if (live && etQuery.getText().length() > 0)
+                etQuery.setText("");
+            root.requestFocus();
+        }
+        show();
+        if (showSearch) {
+            etQuery.requestFocus();
+            Helper.showKeyboard(etQuery);
+        }
+    }
+
+    private void toggleFilters() {
+        showFilters = !showFilters;
+        scrolledAway = false;
+        if (showFilters)
+            fillPanel();
+        show();
+    }
+
+    // The two icons in the top bar; called whenever the options menu is prepared
+    void menu(Menu menu) {
+        try {
+            if (searchable && menu.findItem(R.id.sk_filters_search) == null)
+                menu.add(Menu.NONE, R.id.sk_filters_search, Menu.NONE, R.string.title_search)
+                        .setIcon(R.drawable.twotone_search_24)
+                        .setOnMenuItemClickListener(new MenuItem.OnMenuItemClickListener() {
+                            @Override
+                            public boolean onMenuItemClick(MenuItem item) {
+                                toggleSearch();
+                                return true;
+                            }
+                        })
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+            MenuItem filter = menu.findItem(R.id.sk_filters_filter);
+            if (filter == null) {
+                filter = menu.add(Menu.NONE, R.id.sk_filters_filter, Menu.NONE, R.string.sk_filters_fold);
+                filter.setOnMenuItemClickListener(new MenuItem.OnMenuItemClickListener() {
+                    @Override
+                    public boolean onMenuItemClick(MenuItem item) {
+                        toggleFilters();
+                        return true;
+                    }
+                });
+                filter.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                menuOn = -1;
+            }
+            menuFilter = filter;
+            menuBadge();
+        } catch (Throwable ex) {
+            Log.e(ex);
+        }
+    }
+
+    private MenuItem menuFilter;
+    private int menuOn = -1;
+
+    private void menuBadge() {
+        if (menuFilter == null)
+            return;
+        int on = countOn();
+        if (on == menuOn)
+            return;
+        menuOn = on;
+        Drawable icon = AppCompatResources.getDrawable(context, R.drawable.twotone_filter_alt_24);
+        if (icon == null)
+            return;
+        menuFilter.setIcon(on == 0 ? icon
+                : new LayerDrawable(new Drawable[]{icon.mutate(), new Badge(Integer.toString(on))}));
+    }
+
+    // The number of things that are on, at the upper right of the icon
+    private final class Badge extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String text;
+
+        Badge(String text) {
+            this.text = text;
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            float r = getBounds().height() * 0.29f;
+            float cx = getBounds().right - r * 0.8f;
+            float cy = getBounds().top + r * 0.8f;
+            paint.setColor(c(R.color.customColorFilterBadgeText));
+            canvas.drawCircle(cx, cy, r * 1.18f, paint);
+            paint.setColor(c(R.color.customColorFilterBadge));
+            canvas.drawCircle(cx, cy, r, paint);
+            paint.setColor(c(R.color.customColorFilterBadgeText));
+            paint.setTextSize(r * 1.5f);
+            canvas.drawText(text, cx, cy - (paint.descent() + paint.ascent()) / 2f, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     private TextView mark(String text, int sp, int colorRes, int descRes) {
@@ -516,6 +659,11 @@ final class SkFilters {
         etQuery.setText(text == null ? "" : text);
         quiet = false;
         marks();
+        // A text that narrows the list is never out of sight
+        if (live && searchable && !showSearch && etQuery.getText().length() > 0) {
+            showSearch = true;
+            show();
+        }
     }
 
     // What the list shows and what there is; null where it is not known
@@ -642,6 +790,7 @@ final class SkFilters {
         tvClear.setVisibility(on > 0 || text ? View.VISIBLE : View.GONE);
         badge.setText(Integer.toString(on));
         badge.setVisibility(on > 0 ? View.VISIBLE : View.GONE);
+        menuBadge();
     }
 
     // --- order and pins ---
@@ -928,7 +1077,7 @@ final class SkFilters {
 
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                if (dy == 0 || !isOpen())
+                if (dy == 0 || !isOpen() || !showFilters)
                     return;
                 if ((dy > 0) != (travelled > 0))
                     travelled = 0;

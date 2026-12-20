@@ -856,6 +856,7 @@ public class FragmentRules extends FragmentBase {
     private void skMenu(Menu menu) {
         if (skHead == null)
             return;
+        skHead.menu(menu);
         menu.findItem(R.id.menu_search).setVisible(false);
         menu.findItem(R.id.menu_sort_on).setVisible(false);
         if (!TextUtils.equals(skHead.getQuery(), searching == null ? "" : searching))

@@ -1951,6 +1951,7 @@ public class FragmentFolders extends FragmentBase {
     private void skMenu(Menu menu) {
         if (skHead == null)
             return;
+        skHead.menu(menu);
         menu.findItem(R.id.menu_search_folder).setVisible(false);
         menu.findItem(R.id.menu_show_hidden).setVisible(false);
         menu.findItem(R.id.menu_subscribed_only).setVisible(false);

@@ -324,6 +324,7 @@ public class FragmentLogs extends FragmentBase {
     private void skMenu(Menu menu) {
         if (skHead == null)
             return;
+        skHead.menu(menu);
         menu.findItem(R.id.menu_show).setVisible(false);
         skHead.refresh();
         skCount();
