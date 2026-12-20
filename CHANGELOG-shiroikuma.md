@@ -2,7 +2,7 @@
 
 Changes this fork adds on top of stock FairEmail, newest first. Each release also lists the FairEmail versions it newly contains. FairEmail’s own complete changelog is `CHANGELOG.md`; the app shows this file above it.
 
-## Unreleased
+## 1.2345+000 — 2026-12-20
 
 ### 白い熊 FairEmail
 
