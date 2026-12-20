@@ -273,7 +273,7 @@ public class FragmentContacts extends FragmentBase {
         grpReady.setVisibility(View.GONE);
         pbWait.setVisibility(View.VISIBLE);
 
-        return view;
+        return skWrap(view); // shiroikuma fork: the filter head
     }
 
     @Override
@@ -398,6 +398,7 @@ public class FragmentContacts extends FragmentBase {
     public void onPrepareOptionsMenu(@NonNull Menu menu) {
         super.onPrepareOptionsMenu(menu);
         menu.findItem(R.id.menu_junk).setChecked(junk);
+        skMenu(menu); // shiroikuma fork: the filter head
     }
 
     @Override
@@ -824,5 +825,82 @@ public class FragmentContacts extends FragmentBase {
                 Log.unexpectedError(getParentFragmentManager(), ex, report);
             }
         }.execute(this, args, "contacts:name");
+    }
+
+    // shiroikuma fork: the filter head of the contact list (SkFilters): the
+    // search, typed straight into the field, and "blocked senders only"
+    private SkFilters skHead;
+
+    private View skWrap(View content) {
+        final Context context = getContext();
+        if (!SkFilters.enabled(context))
+            return content;
+        skHead = new SkFilters(context, "contacts", R.string.sk_filters_hint_contacts, true, false,
+                new String[]{"only:junk"}, new SkFilters.Host() {
+            @Override
+            public List<SkFilters.Group> groups() {
+                List<SkFilters.Group> groups = new ArrayList<>();
+                SkFilters.Group only = new SkFilters.Group("only", getString(R.string.sk_filters_group_only),
+                        R.drawable.twotone_filter_alt_24, R.color.customColorSectionControls,
+                        R.string.sk_filters_help_only);
+                only.add(new SkFilters.Chip("junk", getString(R.string.title_blocked_senders),
+                        R.drawable.twotone_report_24, R.color.customColorMenuBlock).on(junk));
+                groups.add(only);
+                return groups;
+            }
+
+            @Override
+            public void onChip(SkFilters.Group group, SkFilters.Chip chip) {
+                onMenuJunk(!junk);
+                invalidateOptionsMenu();
+            }
+
+            @Override
+            public void onClear() {
+                if (junk) {
+                    onMenuJunk(false);
+                    invalidateOptionsMenu();
+                }
+            }
+
+            @Override
+            public void onQuery(String text, boolean submit) {
+                searching = text;
+                adapter.search(text);
+            }
+
+            @Override
+            public void onMore(View anchor) {
+            }
+        });
+        skHead.attach(rvContacts);
+        skFollow();
+        return SkFilters.wrap(skHead, content);
+    }
+
+    private void skMenu(Menu menu) {
+        if (skHead == null)
+            return;
+        menu.findItem(R.id.menu_search).setVisible(false);
+        menu.findItem(R.id.menu_junk).setVisible(false);
+        if (!TextUtils.equals(skHead.getQuery(), searching == null ? "" : searching))
+            skHead.setQuery(searching);
+        skHead.refresh();
+        skCount();
+    }
+
+    private void skCount() {
+        if (skHead != null && adapter != null)
+            skHead.setLiveCount(adapter.getItemCount(), adapter.skTotal());
+    }
+
+    private void skFollow() {
+        SkFilters.follow(adapter, new Runnable() {
+            @Override
+            public void run() {
+                skCount();
+            }
+        });
+        skCount();
     }
 }

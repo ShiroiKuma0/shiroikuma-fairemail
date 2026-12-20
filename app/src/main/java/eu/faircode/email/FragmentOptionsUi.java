@@ -335,6 +335,8 @@ public class FragmentOptionsUi extends FragmentBase {
                         for (CustomThemeColors.Entry entry : CustomThemeColors.ENTRIES)
                             if (entry.section.equals(section.key))
                                 SkPage.swatch(body, entry);
+                        if ("filters".equals(section.key))
+                            addFilterMeasures(body);
                     });
         }
 
@@ -349,6 +351,13 @@ public class FragmentOptionsUi extends FragmentBase {
                             getString(R.string.sk_page_reset_order_desc), false, false, false,
                             R.drawable.twotone_reorder_24, R.color.customColorMenuConnect,
                             v -> page.resetOrder());
+                    SkPage.pill(body, getString(R.string.sk_filters_reset_order),
+                            getString(R.string.sk_filters_reset_order_desc), false, false, false,
+                            R.drawable.twotone_filter_alt_24, R.color.customColorMenuConnect,
+                            v -> {
+                                SkFilters.resetOrder(context);
+                                ToastEx.makeText(context, R.string.sk_filters_reset_order_done, Toast.LENGTH_SHORT).show();
+                            });
                     SkPage.pill(body, getString(R.string.sk_page_reset_colors),
                             getString(R.string.sk_page_reset_colors_desc), false, false, true,
                             R.drawable.twotone_restart_alt_24, R.color.customColorMenuDelete,
@@ -398,6 +407,50 @@ public class FragmentOptionsUi extends FragmentBase {
     }
 
     // --- Diagnostics: every recording behind its own switch, all off by default ---
+
+    // The measures of the filter look: the frame of what is on, its glow,
+    // the share bar and how far the states that are not chosen dim
+    private void addFilterMeasures(LinearLayout body) {
+        final Context context = body.getContext();
+        SkPage.subHeading(body, getString(R.string.sk_filters_measures));
+        body.addView(SkPage.note(context, getString(R.string.sk_filters_measures_desc)));
+        addFilterMeasure(body, SkFilters.M_FRAME, SkFilters.D_FRAME, 1, 6, R.string.sk_filters_m_frame);
+        addFilterMeasure(body, SkFilters.M_GLOW, SkFilters.D_GLOW, 0, 8, R.string.sk_filters_m_glow);
+        addFilterMeasure(body, SkFilters.M_BAR, SkFilters.D_BAR, 2, 8, R.string.sk_filters_m_bar);
+        addFilterMeasure(body, SkFilters.M_DIM, SkFilters.D_DIM, 10, 90, R.string.sk_filters_m_dim);
+    }
+
+    private void addFilterMeasure(LinearLayout body, final String key, final int dflt,
+                                  final int min, int max, final int labelRes) {
+        final Context context = body.getContext();
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        final TextView label = new TextView(context);
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        label.setTextColor(SkPage.color(context, R.color.customColorTextPrimary));
+        label.setText(getString(labelRes, prefs.getInt(key, dflt)));
+        body.addView(label);
+        android.widget.SeekBar slider = new android.widget.SeekBar(context);
+        slider.setMax(max - min);
+        slider.setProgress(prefs.getInt(key, dflt) - min);
+        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                label.setText(getString(labelRes, progress + min));
+                if (fromUser)
+                    prefs.edit().putInt(key, progress + min).apply();
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+            }
+        });
+        body.addView(slider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
 
     private void addDiagRows(LinearLayout body) {
         final Context context = body.getContext();

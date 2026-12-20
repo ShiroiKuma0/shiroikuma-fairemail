@@ -84,6 +84,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -420,7 +421,7 @@ public class FragmentFolders extends FragmentBase {
         fabCompose.hide();
         fabError.hide();
 
-        return view;
+        return skWrap(view); // shiroikuma fork: the filter head
     }
 
     @Override
@@ -742,6 +743,7 @@ public class FragmentFolders extends FragmentBase {
         menu.findItem(R.id.menu_apply_all).setVisible(account >= 0 && imap);
         menu.findItem(R.id.menu_edit_account_name).setVisible(account >= 0);
         menu.findItem(R.id.menu_edit_account_color).setVisible(account >= 0);
+        skMenu(menu); // shiroikuma fork: the filter head
 
         super.onPrepareOptionsMenu(menu);
     }
@@ -1860,5 +1862,118 @@ public class FragmentFolders extends FragmentBase {
     private void onMarkAllRead(Bundle args) {
         FragmentMessages.markAllRead(this,
                 args.getString("type"), args.getLong("folder"), AdapterMessage.ViewType.FOLDER);
+    }
+
+    // shiroikuma fork: the filter head of the folder list (SkFilters): the
+    // search by name, typed straight into the field, and the switches that
+    // narrow or order the list. "Show flagged count" is how a row looks, not
+    // a filter, and stays in the menu.
+    private SkFilters skHead;
+
+    private View skWrap(View content) {
+        final Context context = getContext();
+        if (!SkFilters.enabled(context))
+            return content;
+        skHead = new SkFilters(context, "folders", R.string.sk_filters_hint_folders, true, false,
+                new String[]{"sort:unread"}, new SkFilters.Host() {
+            @Override
+            public List<SkFilters.Group> groups() {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                List<SkFilters.Group> groups = new ArrayList<>();
+                if (prefs.getBoolean("subscriptions", false)) {
+                    SkFilters.Group only = new SkFilters.Group("only", getString(R.string.sk_filters_group_only),
+                            R.drawable.twotone_filter_alt_24, R.color.customColorSectionControls,
+                            R.string.sk_filters_help_only);
+                    only.add(new SkFilters.Chip("subscribed", getString(R.string.sk_filters_subscribed),
+                            R.drawable.twotone_label_24, R.color.customColorMenuConnect)
+                            .on(prefs.getBoolean("subscribed_only", false)));
+                    groups.add(only);
+                }
+                SkFilters.Group also = new SkFilters.Group("also", getString(R.string.sk_filters_group_also),
+                        R.drawable.twotone_visibility_24, R.color.customColorSectionWords,
+                        R.string.sk_filters_help_also);
+                also.add(new SkFilters.Chip("hidden", getString(R.string.sk_filters_hidden_ones),
+                        R.drawable.twotone_visibility_off_24, R.color.customColorMenuBlock).on(show_hidden));
+                groups.add(also);
+                SkFilters.Group order = new SkFilters.Group("sort", getString(R.string.sk_filters_group_sort),
+                        R.drawable.twotone_sort_24, R.color.customColorFilterBase, R.string.sk_filters_help_first);
+                order.sort = true;
+                order.add(new SkFilters.Chip("unread", getString(R.string.sk_filters_unread_first),
+                        R.drawable.twotone_mail_24, R.color.customColorFilterUnread)
+                        .on(prefs.getBoolean("sort_unread_atop", false)));
+                order.add(new SkFilters.Chip("sync", getString(R.string.sk_filters_sync_first),
+                        R.drawable.twotone_sync_24, R.color.customColorMenuConnect)
+                        .on(prefs.getBoolean("sort_sync", false)));
+                groups.add(order);
+                return groups;
+            }
+
+            @Override
+            public void onChip(SkFilters.Group group, SkFilters.Chip chip) {
+                if ("subscribed".equals(chip.key))
+                    onMenuSubscribedOnly();
+                else if ("hidden".equals(chip.key))
+                    onMenuShowHidden();
+                else if ("unread".equals(chip.key))
+                    onMenuSortUnreadAtop();
+                else if ("sync".equals(chip.key))
+                    onMenuSortSync();
+            }
+
+            @Override
+            public void onClear() {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                if (prefs.getBoolean("subscribed_only", false))
+                    onMenuSubscribedOnly();
+                if (show_hidden)
+                    onMenuShowHidden();
+                if (prefs.getBoolean("sort_unread_atop", false))
+                    onMenuSortUnreadAtop();
+                if (prefs.getBoolean("sort_sync", false))
+                    onMenuSortSync();
+            }
+
+            @Override
+            public void onQuery(String text, boolean submit) {
+                searching = text;
+                adapter.search(text);
+            }
+
+            @Override
+            public void onMore(View anchor) {
+            }
+        });
+        skHead.attach(rvFolder);
+        skFollow();
+        return SkFilters.wrap(skHead, content);
+    }
+
+    private void skMenu(Menu menu) {
+        if (skHead == null)
+            return;
+        menu.findItem(R.id.menu_search_folder).setVisible(false);
+        menu.findItem(R.id.menu_show_hidden).setVisible(false);
+        menu.findItem(R.id.menu_subscribed_only).setVisible(false);
+        menu.findItem(R.id.menu_sort_unread_atop).setVisible(false);
+        menu.findItem(R.id.menu_sort_sync).setVisible(false);
+        if (!TextUtils.equals(skHead.getQuery(), searching == null ? "" : searching))
+            skHead.setQuery(searching);
+        skHead.refresh();
+        skCount();
+    }
+
+    private void skCount() {
+        if (skHead != null && adapter != null)
+            skHead.setLiveCount(adapter.getItemCount(), adapter.skTotal());
+    }
+
+    private void skFollow() {
+        SkFilters.follow(adapter, new Runnable() {
+            @Override
+            public void run() {
+                skCount();
+            }
+        });
+        skCount();
     }
 }

@@ -120,7 +120,7 @@ public class FragmentLogs extends FragmentBase {
         grpReady.setVisibility(View.GONE);
         pbWait.setVisibility(View.VISIBLE);
 
-        return view;
+        return skWrap(view); // shiroikuma fork: the filter head
     }
 
     @Override
@@ -173,6 +173,7 @@ public class FragmentLogs extends FragmentBase {
         menu.findItem(R.id.menu_enabled).setChecked(main_log);
         menu.findItem(R.id.menu_show).setVisible(all);
         menu.findItem(R.id.menu_clear).setVisible(all);
+        skMenu(menu); // shiroikuma fork: the filter head
 
         super.onPrepareOptionsMenu(menu);
     }
@@ -252,5 +253,94 @@ public class FragmentLogs extends FragmentBase {
 
     private void onMenuClear() {
         EntityLog.clear(getContext());
+    }
+
+    // shiroikuma fork: the filter head of the log (SkFilters): the kinds of
+    // entries, each of which can be hidden. The log is not searched, so the
+    // field holds the count and the clearing only.
+    private SkFilters skHead;
+
+    private int skKinds() {
+        int len = EntityLog.Type.values().length;
+        return (BuildConfig.DEBUG ? len : len - 5);
+    }
+
+    private View skWrap(View content) {
+        final Context context = getContext();
+        Bundle args = getArguments();
+        boolean whole = (args == null ||
+                (args.getLong("account", -1) < 0 && args.getLong("folder", -1) < 0 && args.getLong("message", -1) < 0));
+        if (!SkFilters.enabled(context) || !whole)
+            return content;
+        skHead = new SkFilters(context, "logs", 0, false, false, null, new SkFilters.Host() {
+            @Override
+            public List<SkFilters.Group> groups() {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                List<SkFilters.Group> groups = new ArrayList<>();
+                SkFilters.Group hide = new SkFilters.Group("hide", getString(R.string.sk_filters_group_hide),
+                        R.drawable.twotone_visibility_off_24, R.color.customColorMenuBlock,
+                        R.string.sk_filters_help_hide);
+                hide.tokenRes = R.string.sk_filters_token_hidden;
+                for (int i = 0; i < skKinds(); i++) {
+                    EntityLog.Type type = EntityLog.Type.values()[i];
+                    hide.add(new SkFilters.Chip(type.name(), type.toString(),
+                            R.drawable.twotone_visibility_off_24, R.color.customColorMenuBlock)
+                            .on(!prefs.getBoolean(getKey(type), true)));
+                }
+                groups.add(hide);
+                return groups;
+            }
+
+            @Override
+            public void onChip(SkFilters.Group group, SkFilters.Chip chip) {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                prefs.edit().putBoolean(getKey(EntityLog.Type.valueOf(chip.key)), chip.on).apply();
+                adapter.setTypes(getTypes());
+            }
+
+            @Override
+            public void onClear() {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                SharedPreferences.Editor editor = prefs.edit();
+                for (int i = 0; i < skKinds(); i++)
+                    editor.putBoolean(getKey(EntityLog.Type.values()[i]), true);
+                editor.apply();
+                adapter.setTypes(getTypes());
+            }
+
+            @Override
+            public void onQuery(String text, boolean submit) {
+            }
+
+            @Override
+            public void onMore(View anchor) {
+            }
+        });
+        skHead.attach(rvLog);
+        skFollow();
+        return SkFilters.wrap(skHead, content);
+    }
+
+    private void skMenu(Menu menu) {
+        if (skHead == null)
+            return;
+        menu.findItem(R.id.menu_show).setVisible(false);
+        skHead.refresh();
+        skCount();
+    }
+
+    private void skCount() {
+        if (skHead != null && adapter != null)
+            skHead.setLiveCount(adapter.getItemCount(), adapter.skTotal());
+    }
+
+    private void skFollow() {
+        SkFilters.follow(adapter, new Runnable() {
+            @Override
+            public void run() {
+                skCount();
+            }
+        });
+        skCount();
     }
 }

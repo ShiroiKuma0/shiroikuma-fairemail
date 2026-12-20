@@ -2419,7 +2419,7 @@ public class FragmentMessages extends FragmentBase
         iff.addAction(ServiceTTS.ACTION_TTS_COMPLETED);
         lbm.registerReceiver(treceiver, iff);
 
-        return view;
+        return skWrap(view); // shiroikuma fork: the filter head
     }
 
     @Override
@@ -6902,6 +6902,8 @@ public class FragmentMessages extends FragmentBase
             ibUnflagged.setVisibility(quick_filter && folder ? View.VISIBLE : View.GONE);
             ibSnoozed.setVisibility(quick_filter && folder && !drafts ? View.VISIBLE : View.GONE);
 
+            skMenu(menu); // shiroikuma fork: the filter head
+
             super.onPrepareOptionsMenu(menu);
         } catch (Throwable ex) {
             Log.e(ex);
@@ -7692,6 +7694,7 @@ public class FragmentMessages extends FragmentBase
         if (folders == null)
             folders = new ArrayList<>();
         Log.i("Folder state updated count=" + folders.size());
+        skState(folders); // shiroikuma fork: the filter head
 
         // Get state
         int unseen = 0;
@@ -8072,6 +8075,7 @@ public class FragmentMessages extends FragmentBase
 
             if (viewType != AdapterMessage.ViewType.SEARCH)
                 setCount(messages.size() <= 1 ? null : NF.format(messages.size()));
+            skCount(messages.size()); // shiroikuma fork: the filter head
 
             if (viewType == AdapterMessage.ViewType.THREAD) {
                 if (handleThreadActions(messages, null, null))
@@ -12673,5 +12677,276 @@ public class FragmentMessages extends FragmentBase
                 this.color = folder.color;
             }
         }
+    }
+
+    // shiroikuma fork: the filter head of the message list (SkFilters). It
+    // takes the place of the magnifier, of "Sort on", of "Filter out" and of
+    // the quick filter icons in the unified and the folder view under the
+    // Custom theme. The filters themselves are those of upstream, which hide
+    // what they name: "hide read" is the state "Unread" here.
+    private SkFilters skHead;
+    private int skUnseen = -1;
+    private int skTotal = -1;
+    private int skShown = -1;
+
+    private boolean skFolderView() {
+        return (viewType == AdapterMessage.ViewType.UNIFIED ||
+                (viewType == AdapterMessage.ViewType.FOLDER && !EntityFolder.OUTBOX.equals(type)));
+    }
+
+    private View skWrap(View content) {
+        final Context context = getContext();
+        if (!SkFilters.enabled(context) || !skFolderView())
+            return content;
+
+        skHead = new SkFilters(context, "messages", R.string.sk_filters_hint_messages, false, true,
+                new String[]{"state:unread", "only:starred", "only:known"}, new SkFilters.Host() {
+            @Override
+            public List<SkFilters.Group> groups() {
+                return skGroups();
+            }
+
+            @Override
+            public void onChip(SkFilters.Group group, SkFilters.Chip chip) {
+                skChip(group, chip);
+            }
+
+            @Override
+            public void onClear() {
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+                SharedPreferences.Editor editor = prefs.edit();
+                for (String name : new String[]{"seen", "unseen", "flagged", "unflagged", "unknown", "deleted"})
+                    editor.putBoolean(getFilter(context, name, viewType, type), false);
+                editor.putBoolean(getFilter(context, "snoozed", viewType, type), true);
+                editor.remove("filter_language");
+                editor.putString(getSort(context, viewType, type), "time");
+                editor.putBoolean(getSortOrder(context, viewType, type), false);
+                editor.apply();
+                adapter.setSort("time");
+                adapter.setAscending(false);
+                invalidateOptionsMenu();
+                if (selectionTracker != null)
+                    selectionTracker.clearSelection();
+                loadMessages(true);
+            }
+
+            @Override
+            public void onQuery(String text, boolean submit) {
+                if (!submit || TextUtils.isEmpty(text) || TextUtils.isEmpty(text.trim()))
+                    return;
+                BoundaryCallbackMessages.SearchCriteria criteria = new BoundaryCallbackMessages.SearchCriteria();
+                criteria.query = text.trim();
+                criteria.with_folder_type = type;
+                FragmentMessages.search(
+                        context, getViewLifecycleOwner(), getParentFragmentManager(),
+                        account, folder, false, criteria);
+            }
+
+            @Override
+            public void onMore(View anchor) {
+                onMenuSearch();
+            }
+        });
+        skHead.attach(rvMessage);
+        return SkFilters.wrap(skHead, content);
+    }
+
+    private List<SkFilters.Group> skGroups() {
+        final Context context = getContext();
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        boolean drafts = EntityFolder.DRAFTS.equals(type);
+        boolean sent = EntityFolder.SENT.equals(type);
+        boolean seen = prefs.getBoolean(getFilter(context, "seen", viewType, type), false);
+        boolean unseen = prefs.getBoolean(getFilter(context, "unseen", viewType, type), false);
+        boolean flagged = prefs.getBoolean(getFilter(context, "flagged", viewType, type), false);
+        boolean unflagged = prefs.getBoolean(getFilter(context, "unflagged", viewType, type), false);
+        boolean unknown = prefs.getBoolean(getFilter(context, "unknown", viewType, type), false);
+        boolean snoozed = prefs.getBoolean(getFilter(context, "snoozed", viewType, type), true);
+        boolean deleted = prefs.getBoolean(getFilter(context, "deleted", viewType, type), false);
+        boolean language_detection = prefs.getBoolean("language_detection", false);
+        String filter_language = prefs.getString("filter_language", null);
+        boolean perform_expunge = prefs.getBoolean("perform_expunge", true);
+        String sort = prefs.getString(getSort(context, viewType, type), "time");
+        boolean ascending = prefs.getBoolean(getSortOrder(context, viewType, type), false);
+
+        List<SkFilters.Group> groups = new ArrayList<>();
+
+        SkFilters.Group state = new SkFilters.Group("state", getString(R.string.sk_filters_group_state),
+                R.drawable.twotone_all_inbox_24, R.color.customColorFilterBase, R.string.sk_filters_help_state);
+        state.state = true;
+        state.add(new SkFilters.Chip("all", getString(R.string.sk_filters_all_entries),
+                R.drawable.twotone_all_inbox_24, R.color.customColorFilterBase)
+                .on(!seen && !unseen).base(true).fixed().count(skTotal));
+        state.add(new SkFilters.Chip("unread", getString(R.string.title_filter_unseen),
+                R.drawable.twotone_mail_24, R.color.customColorFilterUnread)
+                .on(seen).count(skUnseen));
+        state.add(new SkFilters.Chip("read", getString(R.string.title_filter_seen),
+                R.drawable.twotone_drafts_24, R.color.customColorFilterRead)
+                .on(unseen && !seen).count(skTotal < 0 || skUnseen < 0 ? -1 : Math.max(0, skTotal - skUnseen)));
+        groups.add(state);
+
+        SkFilters.Group only = new SkFilters.Group("only", getString(R.string.sk_filters_group_only),
+                R.drawable.twotone_filter_alt_24, R.color.customColorSectionControls, R.string.sk_filters_help_only);
+        only.add(new SkFilters.Chip("starred", getString(R.string.title_filter_flagged),
+                R.drawable.twotone_star_24, R.color.customColorMenuShare).on(unflagged));
+        only.add(new SkFilters.Chip("unstarred", getString(R.string.title_filter_unflagged),
+                R.drawable.twotone_star_border_24, R.color.customColorMenuShare).on(flagged && !unflagged));
+        if (!drafts && !sent)
+            only.add(new SkFilters.Chip("known", getString(R.string.sk_filters_known),
+                    R.drawable.twotone_person_24, R.color.customColorMenuContact).on(unknown));
+        if (language_detection) {
+            boolean on = !TextUtils.isEmpty(filter_language);
+            only.add(new SkFilters.Chip("language",
+                    on ? new Locale(filter_language).getDisplayLanguage() : getString(R.string.sk_filters_language),
+                    R.drawable.twotone_language_24, R.color.customColorMenuConnect)
+                    .on(on).help(getString(R.string.sk_filters_help_language)));
+        }
+        groups.add(only);
+
+        SkFilters.Group hide = new SkFilters.Group("hide", getString(R.string.sk_filters_group_hide),
+                R.drawable.twotone_visibility_off_24, R.color.customColorMenuBlock, R.string.sk_filters_help_hide);
+        if (!drafts)
+            hide.add(new SkFilters.Chip("hidden", getString(R.string.title_filter_hidden),
+                    R.drawable.twotone_visibility_off_24, R.color.customColorMenuBlock).on(snoozed).base(true));
+        if (!perform_expunge)
+            hide.add(new SkFilters.Chip("deleted", getString(R.string.title_filter_deleted),
+                    R.drawable.twotone_delete_24, R.color.customColorMenuDelete).on(deleted));
+        if (hide.chips.size() > 0)
+            groups.add(hide);
+
+        SkFilters.Group order = new SkFilters.Group("sort", getString(R.string.sk_filters_group_sort),
+                R.drawable.twotone_sort_24, R.color.customColorFilterBase, R.string.sk_filters_help_sort);
+        order.sort = true;
+        String[] keys = {"time", "unread", "starred", "unread+starred", "starred+unread", "priority",
+                "sender", "sender_name", "subject", "size", "attachments", "snoozed"};
+        int[] labels = {R.string.title_sort_on_time, R.string.title_sort_on_unread, R.string.title_sort_on_starred,
+                R.string.title_sort_on_unread_starred, R.string.title_sort_on_starred_unread,
+                R.string.title_sort_on_priority, R.string.title_sort_on_sender, R.string.title_sort_on_sender_name,
+                R.string.title_sort_on_subject, R.string.title_sort_on_size, R.string.title_sort_on_attachments,
+                R.string.title_sort_on_hidden};
+        int[] icons = {R.drawable.twotone_event_24, R.drawable.twotone_mail_24, R.drawable.twotone_star_24,
+                R.drawable.twotone_mail_24, R.drawable.twotone_star_24, R.drawable.twotone_priority_high_24,
+                R.drawable.twotone_person_24, R.drawable.twotone_abc_24, R.drawable.twotone_subject_24,
+                R.drawable.twotone_format_list_numbered_24, R.drawable.twotone_attachment_24,
+                R.drawable.twotone_visibility_off_24};
+        for (int i = 0; i < keys.length; i++) {
+            if ("sender_name".equals(keys[i]) && !DB.hasJson())
+                continue;
+            boolean on = keys[i].equals(sort);
+            String label = getString(labels[i]);
+            if (on)
+                label += (ascending ? "  ↑" : "  ↓");
+            order.add(new SkFilters.Chip(keys[i], label, icons[i], R.color.customColorFilterBase)
+                    .on(on).base("time".equals(keys[i]) && !ascending));
+        }
+        groups.add(order);
+
+        return groups;
+    }
+
+    private void skChip(SkFilters.Group group, SkFilters.Chip chip) {
+        final Context context = getContext();
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if ("state".equals(group.key)) {
+            if ("unread".equals(chip.key) && !chip.on)
+                onMenuFilter("seen", viewType, type, true);
+            else if ("read".equals(chip.key) && !chip.on)
+                onMenuFilter("unseen", viewType, type, true);
+            else {
+                prefs.edit().putBoolean(getFilter(context, "unseen", viewType, type), false).apply();
+                onMenuFilter("seen", viewType, type, false);
+            }
+        } else if ("only".equals(group.key)) {
+            if ("starred".equals(chip.key))
+                onMenuFilter("unflagged", viewType, type, !chip.on);
+            else if ("unstarred".equals(chip.key))
+                onMenuFilter("flagged", viewType, type, !chip.on);
+            else if ("known".equals(chip.key))
+                onMenuFilter("unknown", viewType, type, !chip.on);
+            else if ("language".equals(chip.key)) {
+                if (chip.on) {
+                    prefs.edit().remove("filter_language").apply();
+                    invalidateOptionsMenu();
+                    if (selectionTracker != null)
+                        selectionTracker.clearSelection();
+                    loadMessages(true);
+                } else
+                    onMenuFilterLanguage();
+            }
+        } else if ("hide".equals(group.key)) {
+            if ("hidden".equals(chip.key))
+                onMenuFilter("snoozed", viewType, type, !chip.on);
+            else if ("deleted".equals(chip.key))
+                onMenuFilter("deleted", viewType, type, !chip.on);
+        } else if ("sort".equals(group.key)) {
+            if (chip.on)
+                onMenuAscending(!prefs.getBoolean(getSortOrder(context, viewType, type), false));
+            else
+                onMenuSort(chip.key);
+        }
+    }
+
+    private void skMenu(Menu menu) {
+        if (skHead == null)
+            return;
+        menu.findItem(R.id.menu_search).setVisible(false);
+        menu.findItem(R.id.menu_sort_on).setVisible(false);
+        menu.findItem(R.id.menu_filter).setVisible(false);
+        ibSeen.setVisibility(View.GONE);
+        ibUnflagged.setVisibility(View.GONE);
+        ibSnoozed.setVisibility(View.GONE);
+        skHead.refresh();
+        skShowCount();
+    }
+
+    private void skState(List<TupleFolderEx> folders) {
+        if (skHead == null)
+            return;
+        int unseen = 0;
+        int total = 0;
+        for (TupleFolderEx folder : folders) {
+            unseen += folder.unseen;
+            total += folder.messages;
+        }
+        if (unseen == skUnseen && total == skTotal)
+            return;
+        skUnseen = unseen;
+        skTotal = total;
+        skHead.refresh();
+        skShowCount();
+    }
+
+    private void skCount(int shown) {
+        if (skHead == null)
+            return;
+        skShown = shown;
+        setCount(null);
+        skShowCount();
+    }
+
+    // The folder's own figures where they answer the question, else what the list shows
+    private void skShowCount() {
+        final Context context = getContext();
+        if (skHead == null || context == null)
+            return;
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        boolean seen = prefs.getBoolean(getFilter(context, "seen", viewType, type), false);
+        boolean unseen = prefs.getBoolean(getFilter(context, "unseen", viewType, type), false);
+        boolean others = (prefs.getBoolean(getFilter(context, "flagged", viewType, type), false) ||
+                prefs.getBoolean(getFilter(context, "unflagged", viewType, type), false) ||
+                prefs.getBoolean(getFilter(context, "unknown", viewType, type), false) ||
+                (prefs.getBoolean("language_detection", false) &&
+                        !TextUtils.isEmpty(prefs.getString("filter_language", null))));
+        Integer total = (skTotal < 0 ? null : skTotal);
+        Integer found;
+        if (others)
+            found = (skShown < 0 ? null : skShown);
+        else if (seen)
+            found = (skUnseen < 0 ? null : skUnseen);
+        else if (unseen)
+            found = (skTotal < 0 || skUnseen < 0 ? null : Math.max(0, skTotal - skUnseen));
+        else
+            found = null;
+        skHead.setCount(found, total);
     }
 }
